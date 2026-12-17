@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import { Header, NoVoiceNotice, Segmented } from '../components/common';
 import { PhraseCard } from '../components/PhraseCard';
+import { QuickCard } from '../components/QuickCard';
 import { PHRASES, type Category, type Phrase } from '../data/phrases';
+import { QUICK } from '../data/quick';
 import { favoritesStore } from '../lib/storage';
 import { useStore } from '../lib/store';
 
@@ -41,6 +43,7 @@ export function CategoryScreen({ category }: { category: Category }) {
 
 export function FavoritesScreen() {
   const favorites = useStore(favoritesStore);
+  const quick = QUICK.filter((p) => favorites.includes(p.id));
   return (
     <>
       <Header title="Favoritas" />
@@ -51,6 +54,10 @@ export function FavoritesScreen() {
       ) : (
         PHRASES.filter((p) => favorites.includes(p.id)).map((p) => <PhraseCard key={p.id} phrase={p} />)
       )}
+      {quick.length > 0 && <h2 className="section-title">Japonés rápido</h2>}
+      {quick.map((p) => (
+        <QuickCard key={p.id} phrase={p} />
+      ))}
     </>
   );
 }

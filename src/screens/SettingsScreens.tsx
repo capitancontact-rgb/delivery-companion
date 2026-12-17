@@ -117,7 +117,7 @@ export function SettingsScreen() {
       </button>
 
       <h2 className="section-title">Información</h2>
-      <p>Delivery Companion V0.1. Aplicación personal, gratuita y sin relación con Uber Eats.</p>
+      <p>Delivery Companion V0.2. Aplicación personal, gratuita y sin relación con Uber Eats.</p>
       <p className="small">
         En este teléfono solo se guardan las preferencias, las frases favoritas y los totales de los ejercicios. Los
         códigos de pedido nunca se guardan.

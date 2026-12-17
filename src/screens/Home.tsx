@@ -44,6 +44,13 @@ export function Home({ offline }: { offline: OfflineStatus }) {
           </span>
           <span>Código de pedido</span>
         </a>
+        <a className="tile quick-tile" href="#/rapido">
+          <Icon name="bolt" size={32} />
+          <span>
+            Japonés rápido
+            <span className="small">Expresiones cortas</span>
+          </span>
+        </a>
         <Tile href="#/restaurante" icon="shop" label="Restaurante" />
         <Tile href="#/cliente" icon="person" label="Cliente" />
         <Tile href="#/incidencias" icon="alert" label="Incidencias" tone="orange" />

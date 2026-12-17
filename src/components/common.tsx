@@ -1,6 +1,8 @@
 import type { ReactNode } from 'react';
 import { Icon } from './Icon';
 import { speak, stop, useSpeech } from '../lib/speech';
+import { favoritesStore, toggleFavorite } from '../lib/storage';
+import { useStore } from '../lib/store';
 
 export function Header({ title, children }: { title: string; children?: ReactNode }) {
   return (
@@ -41,6 +43,21 @@ export function PlayButtons({ text, id, compact = false }: { text: string; id: s
   );
 }
 
+export function FavoriteButton({ id }: { id: string }) {
+  const favorite = useStore(favoritesStore).includes(id);
+  return (
+    <button
+      type="button"
+      className={`icon-btn star ${favorite ? 'on' : ''}`}
+      aria-label={favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
+      aria-pressed={favorite}
+      onClick={() => toggleFavorite(id)}
+    >
+      <Icon name="star" />
+    </button>
+  );
+}
+
 export function NoVoiceNotice({ children }: { children?: ReactNode }) {
   const { available, voices } = useSpeech();
   if (available) return null;
@@ -64,11 +81,13 @@ interface SegmentedProps<T extends string> {
   value: T;
   options: { value: T; label: string }[];
   onChange: (value: T) => void;
+  /** Reparte las opciones en varias filas. */
+  wrap?: boolean;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange }: SegmentedProps<T>) {
+export function Segmented<T extends string>({ label, value, options, onChange, wrap }: SegmentedProps<T>) {
   return (
-    <div className="segmented" role="group" aria-label={label}>
+    <div className={`segmented ${wrap ? 'wrap' : ''}`} role="group" aria-label={label}>
       {options.map((o) => (
         <button key={o.value} type="button" aria-pressed={o.value === value} onClick={() => onChange(o.value)}>
           {o.label}

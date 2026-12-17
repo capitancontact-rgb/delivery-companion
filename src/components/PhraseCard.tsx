@@ -1,13 +1,12 @@
 import { useEffect, useState } from 'react';
 import type { Phrase } from '../data/phrases';
 import { openOverlay } from '../lib/overlay';
-import { favoritesStore, settingsStore, toggleFavorite } from '../lib/storage';
+import { settingsStore } from '../lib/storage';
 import { useStore } from '../lib/store';
-import { PlayButtons } from './common';
+import { FavoriteButton, PlayButtons } from './common';
 import { Icon } from './Icon';
 
 export function PhraseCard({ phrase }: { phrase: Phrase }) {
-  const favorite = useStore(favoritesStore).includes(phrase.id);
   const { showRomaji } = useStore(settingsStore);
   const [copied, setCopied] = useState<'ok' | 'error' | null>(null);
 
@@ -33,15 +32,7 @@ export function PhraseCard({ phrase }: { phrase: Phrase }) {
           <p className="card-title">{phrase.title}</p>
           <p className="es">{phrase.es}</p>
         </div>
-        <button
-          type="button"
-          className={`icon-btn star ${favorite ? 'on' : ''}`}
-          aria-label={favorite ? 'Quitar de favoritos' : 'Añadir a favoritos'}
-          aria-pressed={favorite}
-          onClick={() => toggleFavorite(phrase.id)}
-        >
-          <Icon name="star" />
-        </button>
+        <FavoriteButton id={phrase.id} />
       </div>
       <p className="jp" lang="ja">
         {phrase.jp}

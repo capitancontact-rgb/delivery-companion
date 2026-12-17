@@ -1,6 +1,7 @@
 // Único módulo que escribe en localStorage: preferencias, favoritos y estadísticas agregadas.
 // Los códigos de pedido nunca llegan aquí.
 import { PHRASES } from '../data/phrases';
+import { QUICK } from '../data/quick';
 import { createStore, type Store } from './store';
 
 export type JpSize = 'normal' | 'grande' | 'muy-grande';
@@ -12,6 +13,8 @@ export interface Settings {
   slowRate: number;
   showRomaji: boolean;
   jpSize: JpSize;
+  /** Escritura japonesa visible en Japonés rápido. */
+  quickShowJp: boolean;
 }
 
 export const RATE_LIMITS = {
@@ -26,6 +29,7 @@ export const DEFAULT_SETTINGS: Settings = {
   slowRate: 0.65,
   showRomaji: true,
   jpSize: 'normal',
+  quickShowJp: true,
 };
 
 export interface Stats {
@@ -85,12 +89,13 @@ export function loadSettings(): Settings {
     slowRate: rate('slowRate'),
     showRomaji: raw.showRomaji !== false,
     jpSize: raw.jpSize === 'grande' || raw.jpSize === 'muy-grande' ? raw.jpSize : 'normal',
+    quickShowJp: raw.quickShowJp !== false,
   };
 }
 
 export function loadFavorites(): string[] {
   const raw = read(KEYS.favorites);
-  return Array.isArray(raw) ? PHRASES.filter((p) => raw.includes(p.id)).map((p) => p.id) : [];
+  return Array.isArray(raw) ? [...PHRASES, ...QUICK].filter((p) => raw.includes(p.id)).map((p) => p.id) : [];
 }
 
 export function loadStats(): Stats {

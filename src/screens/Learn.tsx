@@ -21,6 +21,10 @@ export function LearnHome() {
       <header className="header home-header">
         <h1>Aprender</h1>
       </header>
+      <a className="menu-link quick" href="#/rapido">
+        Japonés rápido
+        <span className="small">Expresiones cortas y vocabulario</span>
+      </a>
       {LINKS.map(([path, title, text]) => (
         <a key={path} className="menu-link" href={`#/aprender/${path}`}>
           {title}

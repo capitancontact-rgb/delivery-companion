@@ -11,6 +11,7 @@ import { CharactersScreen, LearnHome } from './screens/Learn';
 import { ListenCodeScreen, PronounceScreen } from './screens/LearnCodes';
 import { PhraseQuizScreen, SimulationScreen, SimulationsScreen } from './screens/LearnPhrases';
 import { CategoryScreen, FavoritesScreen } from './screens/PhraseScreens';
+import { QuickScreen } from './screens/QuickScreen';
 import { DiagnosticsScreen, SettingsScreen } from './screens/SettingsScreens';
 
 const currentRoute = () => location.hash.replace(/^#\/?/, '');
@@ -41,6 +42,8 @@ export default function App() {
       case 'cliente':
       case 'incidencias':
         return <CategoryScreen key={route} category={route} />;
+      case 'rapido':
+        return <QuickScreen />;
       case 'favoritas':
         return <FavoritesScreen />;
       case 'ajustes':

@@ -1,6 +1,6 @@
 # Delivery Companion
 
-Aplicación web instalable (PWA) que ayuda a un repartidor en Japón a pronunciar códigos de pedido, usar frases básicas y practicar japonés oral. Es personal y gratuita, y no tiene relación con Uber Eats.
+Aplicación web instalable (PWA) que ayuda a un repartidor en Japón a pronunciar códigos de pedido, usar frases básicas, hablar con expresiones cortas («Japonés rápido») y practicar japonés oral. Es personal y gratuita, y no tiene relación con Uber Eats.
 
 - Sin servidor propio, cuentas, API, anuncios ni seguimiento. Coste de funcionamiento: 0 ¥.
 - En el teléfono solo se guardan las preferencias, las frases favoritas y los totales de los ejercicios.
@@ -97,6 +97,7 @@ En **modo avión**, con el wifi apagado y la aplicación cerrada del todo antes 
 - [ ] Se abre desde su icono.
 - [ ] Convierte `A7B29` y **se oye**.
 - [ ] Se oyen las frases de Restaurante, Cliente e Incidencias.
+- [ ] Japonés rápido se abre y se oye en sus seis categorías.
 - [ ] Las favoritas siguen guardadas.
 - [ ] Funcionan los ejercicios y las simulaciones.
 
@@ -107,15 +108,15 @@ Cada `git push` a `main` publica una versión nueva. Cuando la aplicación la de
 ## Estructura
 
 ```text
-src/data/        Alfabeto, frases y simulaciones
+src/data/        Alfabeto, frases, japonés rápido y simulaciones
 src/lib/         Conversor, voz, almacenamiento, ejercicios y PWA
 src/components/  Piezas comunes de la interfaz
 src/screens/     Pantallas
 tests/           Pruebas
 ```
 
-Para cambiar una frase, edita `src/data/phrases.ts`. El campo opcional `tts` corrige la lectura cuando la voz pronuncia mal un kanji.
+Para cambiar una frase, edita `src/data/phrases.ts`, o `src/data/quick.ts` en Japonés rápido. Ahí las expresiones nuevas van al final de su categoría, para no alterar las favoritas guardadas. El campo opcional `tts` corrige la lectura cuando la voz pronuncia mal un kanji.
 
 ## Posibles mejoras, sin desarrollar
 
-Quedan fuera de la V0.1: reconocimiento de voz, lectura de pedidos por cámara, traducción con IA, GPS, rutas, ingresos, historial de entregas y aplicación Android nativa.
+Quedan fuera de la V0.2: reconocimiento de voz, lectura de pedidos por cámara, traducción con IA, GPS, rutas, ingresos, historial de entregas y aplicación Android nativa.
