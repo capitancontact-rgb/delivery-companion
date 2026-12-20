@@ -59,6 +59,7 @@ const KEYS = {
   stats: 'dc.stats',
   listen: 'dc.listen',
   recognition: 'dc.recognition',
+  listenLimit: 'dc.listenLimit',
 } as const;
 
 function read(key: string): unknown {
@@ -140,6 +141,7 @@ export function addStats(patch: Partial<Stats>): void {
 export function resetSettings(): void {
   updateSettings(DEFAULT_SETTINGS);
   updateListen({ rates: DEFAULT_LISTEN.rates });
+  updateListenLimit(DEFAULT_LISTEN_LIMIT);
 }
 
 export function resetStats(): void {
@@ -195,6 +197,24 @@ export function updateListen(patch: Partial<ListenData>): void {
   write(KEYS.listen, listenStore.get());
 }
 
+// --- Duración máxima de la escucha, en segundos. 120 es la parada manual con límite de seguridad. ---
+
+export const LISTEN_LIMITS = [15, 30, 60, 120] as const;
+export type ListenLimit = (typeof LISTEN_LIMITS)[number];
+export const DEFAULT_LISTEN_LIMIT: ListenLimit = 30;
+
+export function loadListenLimit(): ListenLimit {
+  const raw = read(KEYS.listenLimit);
+  return LISTEN_LIMITS.find((n) => n === raw) ?? DEFAULT_LISTEN_LIMIT;
+}
+
+export const listenLimitStore: Store<ListenLimit> = createStore(loadListenLimit());
+
+export function updateListenLimit(limit: ListenLimit): void {
+  listenLimitStore.set(limit);
+  write(KEYS.listenLimit, limit);
+}
+
 // --- Última prueba técnica del reconocimiento: solo el resultado, nunca el texto ni el audio. ---
 
 export interface RecognitionTest {
@@ -202,13 +222,26 @@ export interface RecognitionTest {
   mode: 'local' | 'remota';
   outcome: string;
   ms?: number;
+  /** Cortes del navegador durante la sesión, y cuándo y por qué fue el primero. */
+  cuts?: number;
+  firstCutMs?: number;
+  firstCutCause?: string;
 }
 
 export function loadRecognitionTest(): RecognitionTest | null {
   const raw = read(KEYS.recognition);
   if (!isRecord(raw) || typeof raw.at !== 'string' || typeof raw.outcome !== 'string') return null;
   if (raw.mode !== 'local' && raw.mode !== 'remota') return null;
-  return { at: raw.at, mode: raw.mode, outcome: raw.outcome, ms: typeof raw.ms === 'number' ? raw.ms : undefined };
+  const num = (v: unknown) => (typeof v === 'number' ? v : undefined);
+  return {
+    at: raw.at,
+    mode: raw.mode,
+    outcome: raw.outcome,
+    ms: num(raw.ms),
+    cuts: num(raw.cuts),
+    firstCutMs: num(raw.firstCutMs),
+    firstCutCause: typeof raw.firstCutCause === 'string' ? raw.firstCutCause : undefined,
+  };
 }
 
 export const recognitionTestStore: Store<RecognitionTest | null> = createStore(loadRecognitionTest());

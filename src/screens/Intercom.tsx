@@ -4,29 +4,29 @@ import { Icon } from '../components/Icon';
 import { QuickCard } from '../components/QuickCard';
 import { anyPhrase, INTERCOM_SAY, listenAsQuick } from '../data/catalog';
 import { LISTENING, type ListenContext } from '../data/listening';
-import { interpret, LEVEL_TEXT, UNKNOWN_TEXT, type Interpretation } from '../lib/interpret';
+import { asIncomplete, interpret, LEVEL_TEXT, UNKNOWN_TEXT, type Interpretation } from '../lib/interpret';
+import { startListening, type ListenOutcome, type ListenPhase, type ListenSession } from '../lib/listen-session';
 import type { OfflineStatus } from '../lib/pwa';
 import {
   describeError,
   getRecognition,
   installLocalPack,
-  LANG,
-  LISTEN_LIMIT_MS,
   localPackStatus,
   micStatus,
   PACK_TEXT,
   supportsLocal,
   type MicStatus,
   type PackStatus,
-  type Recognition,
-  type RecognitionAlternative,
 } from '../lib/recognition';
 import { stop as stopSpeech, useSpeech } from '../lib/speech';
 import {
+  listenLimitStore,
   recognitionTestStore,
   saveRecognitionTest,
   settingsStore,
+  updateListenLimit,
   updateSettings,
+  type ListenLimit,
   type RecognitionTest,
 } from '../lib/storage';
 import { createStore, useStore } from '../lib/store';
@@ -91,6 +91,19 @@ const MODE_TEXT: Record<Mode, string> = {
   'no-disponible': 'Este navegador no tiene reconocimiento de voz. Usa el modo manual.',
 };
 
+const PHASE_TEXT: Record<ListenPhase, string> = {
+  preparando: 'Preparando el micrófono…',
+  escuchando: 'Micrófono activo',
+  reanudando: 'Reanudando: ahora no escucha…',
+  cerrando: 'Terminando…',
+};
+
+function endMessage(o: ListenOutcome): string | null {
+  if (o.error) return describeError(o.error);
+  if (o.end === 'reintentos') return 'El navegador ha dejado de escuchar. Pulsa para volver a escuchar.';
+  return o.texts.length ? null : describeError('no-speech');
+}
+
 function useRecognitionSupport() {
   const [{ api, ctor }] = useState(getRecognition);
   const [pack, setPack] = useState<PackStatus | 'checking'>(ctor ? 'checking' : 'unavailable');
@@ -119,32 +132,30 @@ function Assistant() {
   const [manual, setManual] = useState('');
   const [result, setResult] = useState<Interpretation | null>(null);
   const [alternatives, setAlternatives] = useState<string[]>([]);
-  const [listening, setListening] = useState(false);
+  const [incomplete, setIncomplete] = useState(false);
+  const [phase, setPhase] = useState<ListenPhase | null>(null);
   const [partial, setPartial] = useState('');
   const [error, setError] = useState<string | null>(null);
-  const rec = useRef<Recognition | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const limit = useStore(listenLimitStore);
+  const session = useRef<ListenSession | null>(null);
+  // La sesión puede durar hasta 2 minutos: al terminar se usa el lugar elegido en ese momento.
+  const contextRef = useRef<ListenContext>('interfono');
 
   const mode: Mode = !ctor ? 'no-disponible' : local ? 'local' : remoteAllowed ? 'remota' : 'bloqueada';
 
   const cancel = () => {
-    const r = rec.current;
-    rec.current = null;
-    clearTimeout(timer.current);
-    if (r) {
-      r.onresult = null;
-      r.onerror = null;
-      r.onend = null;
-      r.abort();
-    }
-    setListening(false);
+    session.current?.cancel();
+    session.current = null;
+    setPhase(null);
     setPartial('');
   };
 
   // Al salir, cambiar de aplicación o bloquear la pantalla, el micrófono se apaga.
   useEffect(() => {
     const onHide = () => {
-      if (document.hidden) cancel();
+      if (!document.hidden || !session.current) return;
+      cancel();
+      setError('La escucha se detuvo al salir de la aplicación. Pulsa para volver a escuchar.');
     };
     document.addEventListener('visibilitychange', onHide);
     window.addEventListener('pagehide', cancel);
@@ -157,75 +168,48 @@ function Assistant() {
 
   // Para no escucharse a sí mismo: si empieza a sonar una frase, se deja de escuchar.
   useEffect(() => {
-    if (activeKey !== null && rec.current) cancel();
+    if (activeKey !== null && session.current) cancel();
   }, [activeKey]);
 
-  const show = (texts: string[]) => {
-    const all = texts.map((t) => interpret(t, context));
+  const show = (texts: string[], cutShort = false) => {
+    const all = texts.map((t) => interpret(t, contextRef.current));
     const best = all.find((r) => r.level === 'alta') ?? all.find((r) => r.level === 'posible') ?? all[0]!;
-    setResult(best);
+    setIncomplete(cutShort);
+    setResult(cutShort ? asIncomplete(best) : best);
     setAlternatives(texts.filter((t) => t !== best.text));
   };
 
   const listen = () => {
-    if (rec.current || !ctor || (mode !== 'local' && mode !== 'remota')) return;
+    if (session.current || !ctor || (mode !== 'local' && mode !== 'remota')) return;
     stopSpeech();
-    const r = new ctor();
-    r.lang = LANG;
-    r.continuous = false;
-    r.interimResults = true;
-    r.maxAlternatives = 3;
-    if (mode === 'local') r.processLocally = true;
-    const started = performance.now();
-    let final = false;
-    let failure: string | null = null;
-
-    r.onresult = (e) => {
-      if (rec.current !== r) return;
-      let interim = '';
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const res = e.results[i]!;
-        if (res.isFinal) {
-          final = true;
-          const alts: RecognitionAlternative[] = Array.from({ length: res.length }, (_, k) => res[k]!);
-          show(alts.map((a) => a.transcript.trim()).filter(Boolean));
-        } else interim += res[0]?.transcript ?? '';
-      }
-      setPartial(interim);
-    };
-    r.onerror = (e) => {
-      if (rec.current !== r) return;
-      failure = e.error;
-      const message = describeError(e.error);
-      if (message) setError(message);
-    };
-    r.onend = () => {
-      if (rec.current !== r) return;
-      rec.current = null;
-      clearTimeout(timer.current);
-      setListening(false);
-      setPartial('');
-      if (!final && !failure) setError('La escucha terminó sin resultado. Vuelve a probar.');
-      saveRecognitionTest({
-        at: new Date().toISOString(),
-        mode,
-        outcome: final ? 'ok' : (failure ?? 'sin-resultado'),
-        ms: final ? Math.round(performance.now() - started) : undefined,
-      });
-    };
-
-    rec.current = r;
     setError(null);
-    setListening(true);
-    try {
-      r.start();
-    } catch {
-      rec.current = null;
-      setListening(false);
-      setError('No se ha podido iniciar el micrófono. Vuelve a probar.');
-      return;
-    }
-    timer.current = setTimeout(() => r.stop(), LISTEN_LIMIT_MS);
+    setPartial('');
+    let over = false;
+    const started = startListening({
+      ctor,
+      local: mode === 'local',
+      limitMs: limit * 1000,
+      onPhase: setPhase,
+      onText: setPartial,
+      onDone: (o) => {
+        over = true;
+        session.current = null;
+        setPhase(null);
+        setPartial('');
+        setError(endMessage(o));
+        if (o.texts.length) show(o.texts, o.incomplete);
+        saveRecognitionTest({
+          at: new Date().toISOString(),
+          mode,
+          outcome: o.error ?? (o.texts.length ? 'ok' : 'sin-resultado'),
+          ms: o.ms,
+          cuts: o.cuts,
+          firstCutMs: o.firstCut?.ms,
+          firstCutCause: o.firstCut?.cause,
+        });
+      },
+    });
+    if (!over) session.current = started;
   };
 
   const clear = () => {
@@ -244,7 +228,11 @@ function Assistant() {
         value={context}
         onChange={(c) => {
           setContext(c);
-          if (result) setResult(interpret(result.text, c));
+          contextRef.current = c;
+          if (result) {
+            const next = interpret(result.text, c);
+            setResult(incomplete ? asIncomplete(next) : next);
+          }
         }}
         options={[
           { value: 'interfono', label: 'Interfono' },
@@ -276,18 +264,30 @@ function Assistant() {
           </label>
         )}
         {mode === 'remota' && (
-          <button type="button" className="btn" onClick={() => remoteAllowedStore.set(false)}>
+          <button
+            type="button"
+            className="btn"
+            onClick={() => {
+              cancel();
+              remoteAllowedStore.set(false);
+            }}
+          >
             Retirar la autorización remota
           </button>
         )}
         {(mode === 'local' || mode === 'remota') &&
-          (listening ? (
+          (phase ? (
             <>
-              <p className="mic-on" role="status">
-                <Icon name="mic" /> Micrófono activo
+              <p className={phase === 'escuchando' ? 'mic-on' : 'mic-off'} role="status">
+                {phase === 'escuchando' && <Icon name="mic" />} {PHASE_TEXT[phase]}
               </p>
-              <button type="button" className="btn primary big" onClick={() => rec.current?.stop()}>
-                Detener
+              <button
+                type="button"
+                className="btn primary big"
+                disabled={phase === 'cerrando'}
+                onClick={() => session.current?.stop()}
+              >
+                Detener e interpretar
               </button>
             </>
           ) : (
@@ -295,6 +295,23 @@ function Assistant() {
               <Icon name="mic" /> Escuchar japonés
             </button>
           ))}
+        {(mode === 'local' || mode === 'remota') && !phase && (
+          <>
+            <p className="field-label">Duración máxima</p>
+            <Segmented
+              label="Duración máxima"
+              value={String(limit) as `${ListenLimit}`}
+              onChange={(v) => updateListenLimit(Number(v) as ListenLimit)}
+              options={[
+                { value: '15', label: '15 s' },
+                { value: '30', label: '30 s' },
+                { value: '60', label: '60 s' },
+                { value: '120', label: 'Manual' },
+              ]}
+            />
+            {limit === 120 && <p className="small">Escucha hasta que pulses Detener, con un límite de 120 segundos.</p>}
+          </>
+        )}
         {partial && (
           <p className="partial" lang="ja">
             {partial}
@@ -348,7 +365,7 @@ function Assistant() {
         </div>
       </section>
 
-      {result && <ResultView result={result} alternatives={alternatives} onClear={clear} onRetry={mode === 'local' || mode === 'remota' ? listen : undefined} />}
+      {result && <ResultView result={result} alternatives={alternatives} onClear={clear} onRetry={!phase && (mode === 'local' || mode === 'remota') ? listen : undefined} />}
     </>
   );
 }
@@ -443,11 +460,19 @@ const PERMISSION_TEXT: Record<MicStatus['permission'], string> = {
   unknown: 'El navegador no lo indica',
 };
 
+const seconds = (ms: number) => `${(ms / 1000).toFixed(1).replace('.', ',')} s`;
+
+function cutsText(test: RecognitionTest | null): string {
+  if (test?.cuts === undefined) return 'Sin datos';
+  if (!test.cuts) return 'Ninguno';
+  return `${test.cuts} · el primero a los ${seconds(test.firstCutMs ?? 0)} (${test.firstCutCause ?? 'sin causa'})`;
+}
+
 function testText(test: RecognitionTest): string {
   const when = new Date(test.at).toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' });
   const outcome =
     test.outcome === 'ok'
-      ? `correcta en ${((test.ms ?? 0) / 1000).toFixed(1)} s`
+      ? `correcta en ${seconds(test.ms ?? 0)}`
       : test.outcome === 'sin-resultado'
         ? 'sin resultado'
         : `error (${test.outcome})`;
@@ -481,6 +506,7 @@ export function IntercomDiagnosticsScreen({ offline }: { offline: OfflineStatus 
       mic?.permission === 'granted' || (mic?.devices ?? 0) > 0,
     ],
     ['Última prueba técnica', test ? testText(test) : 'Ninguna', test?.outcome === 'ok'],
+    ['Cortes del navegador', cutsText(test), test?.cuts === 0],
   ];
   return (
     <>
@@ -497,7 +523,7 @@ export function IntercomDiagnosticsScreen({ offline }: { offline: OfflineStatus 
         Que la aplicación funcione sin conexión no significa que el reconocimiento también lo haga. Solo el modo local
         puede funcionar sin red, y solo se confirma probándolo en modo avión.
       </p>
-      <p className="small">La última prueba guarda la fecha, el modo y el resultado. Nunca el audio ni el texto.</p>
+      <p className="small">La última prueba guarda la fecha, el modo, el resultado y los cortes. Nunca el audio ni el texto.</p>
       {test && (
         <button type="button" className="btn" onClick={() => saveRecognitionTest(null)}>
           Borrar la última prueba

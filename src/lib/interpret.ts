@@ -387,6 +387,16 @@ function floorText(n: number): string {
   return `Planta ${n} (${n}階): ${n - 1}.ª sobre la calle`;
 }
 
+/** La escucha se cortó antes del final: en japonés la negación va al final, así que nunca es segura. */
+export function asIncomplete(r: Interpretation): Interpretation {
+  return {
+    ...r,
+    level: r.level === 'alta' ? 'posible' : r.level,
+    warnings: ['Puede faltar el final de la frase: pide que lo repitan.', ...r.warnings],
+    replies: [...new Set(['QI05', 'QI04', ...r.replies])].slice(0, 4),
+  };
+}
+
 function repliesFor(findings: Finding[], level: Level, phrase: Interpretation['phrase']): string[] {
   const out: string[] = [];
   if (level !== 'alta') out.push(ASK_AGAIN, SLOWER);

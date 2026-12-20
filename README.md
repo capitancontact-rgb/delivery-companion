@@ -3,7 +3,7 @@
 Aplicación web instalable (PWA) que ayuda a un repartidor en Japón a pronunciar códigos de pedido, usar frases básicas, hablar con expresiones cortas («Japonés rápido»), entenderse por el interfono y practicar japonés oral. Es personal y gratuita, y no tiene relación con Uber Eats.
 
 - Sin servidor propio, cuentas, API, anuncios ni seguimiento. Coste de funcionamiento: 0 ¥.
-- En el teléfono solo se guardan las preferencias, las frases favoritas, los totales de los ejercicios y el resultado de la última prueba del reconocimiento (fecha, modo y éxito o error; nunca audio ni texto).
+- En el teléfono solo se guardan las preferencias, las frases favoritas, los totales de los ejercicios y el resultado de la última prueba del reconocimiento (fecha, modo, éxito o error y cortes del navegador; nunca audio ni texto).
 - Los códigos de pedido nunca se guardan: desaparecen al cerrar o recargar.
 
 **Úsala solo con la bicicleta detenida.**
@@ -122,7 +122,9 @@ Para cambiar una frase, edita `src/data/phrases.ts`, o `src/data/quick.ts` en Ja
 ## Interfono: escuchar e interpretar (beta)
 
 - **Modo manual** (estable, sin conexión): escribe o pega japonés y el motor de `src/lib/interpret.ts` lo interpreta con reglas fijas, sin red ni IA.
-- **Micrófono** (experimental): usa el reconocimiento del navegador solo cuando pulsas «Escuchar japonés», una intervención de hasta 10 segundos.
+- **Micrófono** (experimental): usa el reconocimiento del navegador solo cuando pulsas «Escuchar japonés» y termina con «Detener e interpretar» o al llegar a la duración máxima (15, 30 o 60 segundos, o manual con límite de 120).
+  - **Silencios**: Chrome Android puede cortar la escucha si nadie habla. Dentro de la misma sesión se reanuda sola, como máximo una vez por cada 2 segundos de duración elegida. Entre un corte y la reanudación no se oye nada durante un instante, y el teléfono puede emitir un pitido.
+  - **Nunca se reanuda** tras detenerla, al salir de la pantalla o la aplicación, al bloquear el teléfono, al reproducir una respuesta o tras un error de permisos o de red repetido.
   - **Local**: se usa si el navegador permite exigirlo (`processLocally`) y el paquete japonés está instalado. El paquete solo se descarga si lo pides.
   - **Remoto**: desactivado por defecto. Hay que autorizarlo cada vez que se abre la aplicación, porque el audio puede salir del teléfono.
 - **Diagnóstico**: Interfono → Escuchar (beta) → Diagnóstico del reconocimiento.

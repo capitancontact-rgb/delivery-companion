@@ -893,6 +893,14 @@ input[type='checkbox'] {
   }
 }
 
+.mic-off {
+  padding: 10px;
+  border: 1px dashed var(--muted);
+  border-radius: 12px;
+  color: var(--muted);
+  text-align: center;
+}
+
 .partial {
   color: var(--muted);
   font-size: 1.2rem;

@@ -8,6 +8,8 @@ import { refreshVoices } from '../src/lib/speech';
 import {
   loadFavorites,
   loadListen,
+  loadListenLimit,
+  loadRecognitionTest,
   loadSettings,
   loadStats,
   recognitionTestStore,
@@ -46,7 +48,9 @@ class RemoteOnlyRecognition {
   onend: (() => void) | null = null;
   onerror: ((e: { error: string }) => void) | null = null;
   onresult: ((e: unknown) => void) | null = null;
-  start = vi.fn();
+  onaudioend: (() => void) | null = null;
+  onspeechend: (() => void) | null = null;
+  start = vi.fn(() => this.onstart?.());
   stop = vi.fn();
   abort = vi.fn();
   constructor() {
@@ -140,7 +144,7 @@ describe('Interfono', () => {
 });
 
 describe('reconocimiento beta (eventos simulados)', () => {
-  it('en modo local escucha una intervención, muestra parcial y final, y no guarda el texto', async () => {
+  it('en modo local espera en silencio, acumula, se detiene a mano y no guarda el texto', async () => {
     installRecognition(FakeRecognition);
     render(<App />);
     go('interfono');
@@ -153,21 +157,38 @@ describe('reconocimiento beta (eventos simulados)', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
     const r = last();
-    expect(r).toMatchObject({ lang: 'ja-JP', continuous: false, interimResults: true, maxAlternatives: 3, processLocally: true });
+    expect(r).toMatchObject({ lang: 'ja-JP', continuous: true, interimResults: true, maxAlternatives: 3, processLocally: true });
     expect(r.start).toHaveBeenCalledTimes(1);
     expect(screen.getByText('Micrófono activo')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Escuchar japonés/ })).toBeNull();
 
-    r.emit(['今開け'], false);
+    // Chrome corta por silencio: el indicador se apaga hasta que vuelve a escuchar.
+    vi.useFakeTimers();
+    act(() => void vi.advanceTimersByTime(2500));
+    last().fail('no-speech');
+    expect(screen.queryByText('Micrófono activo')).toBeNull();
+    expect(screen.getByText(/Reanudando/)).toBeTruthy();
+    act(() => void vi.advanceTimersByTime(300));
+    expect(screen.getByText('Micrófono activo')).toBeTruthy();
+    expect(last()).not.toBe(r);
+
+    last().emit(['今開け'], false);
     expect(screen.getByText('今開け')).toBeTruthy();
-    r.emit(['今開けます', '今あけます'], true);
-    r.end();
+    last().emit(['今開けます', '今あけます'], true);
+    expect(screen.getByText('Micrófono activo')).toBeTruthy();
+    expect(screen.queryByText('Resultado')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Detener e interpretar' }));
+    expect(last().stop).toHaveBeenCalledTimes(1);
+    expect(screen.getByText('Terminando…')).toBeTruthy();
+    last().end();
     expect(screen.queryByText('Micrófono activo')).toBeNull();
     expect(screen.getByText('Va a abrir: todavía no está abierto.')).toBeTruthy();
 
     const stored = JSON.stringify([{ ...localStorage }, { ...sessionStorage }, location.href, history.state]);
     expect(stored).not.toContain('開け');
-    expect(recognitionTestStore.get()).toMatchObject({ mode: 'local', outcome: 'ok' });
+    expect(recognitionTestStore.get()).toMatchObject({ mode: 'local', outcome: 'ok', cuts: 1, firstCutCause: 'no-speech' });
+    go('interfono/diagnostico');
+    expect(screen.getByText('1 · el primero a los 2,5 s (no-speech)')).toBeTruthy();
   });
 
   it('el modo remoto está desactivado hasta autorizarlo', async () => {
@@ -181,8 +202,9 @@ describe('reconocimiento beta (eventos simulados)', () => {
     expect(screen.getByText(/Remota: el audio puede enviarse/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
     expect((last() as { processLocally?: boolean }).processLocally).not.toBe(true);
-    last().end();
+    // Retirar la autorización apaga el micrófono en el acto.
     fireEvent.click(screen.getByText('Retirar la autorización remota'));
+    expect(last().abort).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole('button', { name: /Escuchar japonés/ })).toBeNull();
   });
 
@@ -201,7 +223,7 @@ describe('reconocimiento beta (eventos simulados)', () => {
     expect(screen.getByRole('button', { name: /Escuchar japonés/ })).toBeTruthy();
   });
 
-  it('explica los errores de permiso, voz, red e idioma, y el final sin resultado', async () => {
+  it('explica los errores de permiso, micrófono e idioma, y el final sin resultado', async () => {
     installRecognition(FakeRecognition);
     render(<App />);
     go('interfono');
@@ -210,8 +232,7 @@ describe('reconocimiento beta (eventos simulados)', () => {
     for (const [code, text] of [
       ['not-allowed', /Permiso del micrófono denegado/],
       ['audio-capture', /No se puede usar el micrófono/],
-      ['no-speech', /No se ha detectado voz/],
-      ['network', /necesita conexión/],
+      ['aborted', /ha interrumpido la escucha/],
       ['language-not-supported', /japonés no está disponible/],
     ] as const) {
       fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
@@ -220,11 +241,13 @@ describe('reconocimiento beta (eventos simulados)', () => {
     }
     expect(recognitionTestStore.get()).toMatchObject({ outcome: 'language-not-supported' });
     fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Detener e interpretar' }));
     last().end();
-    expect(screen.getByRole('alert').textContent).toMatch(/terminó sin resultado/);
+    expect(screen.getByRole('alert').textContent).toMatch(/No se ha detectado voz/);
+    expect(screen.getByRole('button', { name: /Escuchar japonés/ })).toBeTruthy();
   });
 
-  it('se detiene a los 10 s, con Detener, al ocultar la app, al sonar la voz y al salir', async () => {
+  it('se detiene a los 30 s, al ocultar la app, al sonar la voz y al salir', async () => {
     installRecognition(FakeRecognition);
     installSpeech([voice('Kyoko', 'ja-JP', true)]);
     act(() => refreshVoices());
@@ -235,12 +258,7 @@ describe('reconocimiento beta (eventos simulados)', () => {
     vi.useFakeTimers();
 
     fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
-    act(() => void vi.advanceTimersByTime(10_000));
-    expect(last().stop).toHaveBeenCalledTimes(1);
-    last().end();
-
-    fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Detener' }));
+    act(() => void vi.advanceTimersByTime(30_000));
     expect(last().stop).toHaveBeenCalledTimes(1);
     last().end();
 
@@ -250,6 +268,7 @@ describe('reconocimiento beta (eventos simulados)', () => {
     Object.defineProperty(document, 'hidden', { value: false, configurable: true });
     expect(last().abort).toHaveBeenCalledTimes(1);
     expect(screen.queryByText('Micrófono activo')).toBeNull();
+    expect(screen.getByRole('alert').textContent).toMatch(/al salir de la aplicación/);
 
     // Interpretar algo y reproducir una respuesta apaga el micrófono.
     fireEvent.change(screen.getByLabelText('Escribe o pega japonés de prueba'), { target: { value: 'どちら様ですか' } });
@@ -263,6 +282,37 @@ describe('reconocimiento beta (eventos simulados)', () => {
     fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
     go('');
     expect(last().abort).toHaveBeenCalledTimes(1);
+    const total = RemoteOnlyRecognition.instances.length;
+    act(() => void vi.advanceTimersByTime(300_000));
+    expect(RemoteOnlyRecognition.instances).toHaveLength(total); // Nada se reanuda solo.
+  });
+
+  it('la duración máxima se elige, se guarda y se aplica', async () => {
+    expect(loadListenLimit()).toBe(30);
+    installRecognition(FakeRecognition);
+    render(<App />);
+    go('interfono');
+    tab('Escuchar (beta)');
+    await flush();
+    vi.useFakeTimers();
+    const group = within(screen.getByRole('group', { name: 'Duración máxima' }));
+    expect(group.getByText('30 s').getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(group.getByText('Manual'));
+    expect(screen.getByText(/límite de 120 segundos/)).toBeTruthy();
+    expect(loadListenLimit()).toBe(120);
+    fireEvent.click(screen.getByRole('button', { name: /Escuchar japonés/ }));
+    act(() => void vi.advanceTimersByTime(119_000));
+    expect(last().stop).not.toHaveBeenCalled();
+    act(() => void vi.advanceTimersByTime(1000));
+    expect(last().stop).toHaveBeenCalledTimes(1);
+    localStorage.setItem('dc.listenLimit', '9999');
+    expect(loadListenLimit()).toBe(30);
+  });
+
+  it('lee la última prueba guardada por la V0.3', () => {
+    localStorage.setItem('dc.recognition', '{"at":"2026-12-20T01:00:00.000Z","mode":"local","outcome":"ok","ms":1800}');
+    expect(loadRecognitionTest()).toMatchObject({ outcome: 'ok', ms: 1800 });
+    expect(loadRecognitionTest()?.cuts).toBeUndefined();
   });
 });
 

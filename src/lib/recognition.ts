@@ -29,6 +29,8 @@ export interface Recognition {
   processLocally?: boolean;
   onstart: (() => void) | null;
   onend: (() => void) | null;
+  onaudioend: (() => void) | null;
+  onspeechend: (() => void) | null;
   onerror: ((e: RecognitionErrorEvent) => void) | null;
   onresult: ((e: RecognitionResultEvent) => void) | null;
   start(): void;
@@ -46,8 +48,6 @@ export interface RecognitionClass {
 }
 
 export const LANG = 'ja-JP';
-/** Duración máxima de una escucha. */
-export const LISTEN_LIMIT_MS = 10_000;
 
 export function getRecognition(): { api: string | null; ctor: RecognitionClass | null } {
   if (typeof window === 'undefined') return { api: null, ctor: null };
@@ -120,11 +120,12 @@ const ERRORS: Record<string, string> = {
   network: 'El reconocimiento necesita conexión y no la hay.',
   'language-not-supported': 'El japonés no está disponible para el reconocimiento en este teléfono.',
   'language-unavailable': 'El japonés no está disponible para el reconocimiento en este teléfono.',
+  'start-failed': 'No se ha podido iniciar el micrófono. Vuelve a probar.',
   'bad-grammar': 'El reconocimiento ha fallado. Vuelve a probar.',
 };
 
-/** Texto del error; null si no hay que mostrar nada (cancelación propia). */
-export function describeError(code: string): string | null {
-  if (code === 'aborted') return null;
+/** Texto del error. */
+export function describeError(code: string): string {
+  if (code === 'aborted') return 'El navegador ha interrumpido la escucha. Pulsa para volver a escuchar.';
   return ERRORS[code] ?? `El reconocimiento ha fallado (${code}).`;
 }
