@@ -112,8 +112,8 @@ export const QUICK: QuickPhrase[] = [
       tts: 'ご注文のしなです。',
       note: 'Al entregar el pedido en mano.',
     }],
-    ['QK04', 'Arigatō gozaimashita.', 'Muchas gracias por lo anterior.', 'ありがとうございました。', {
-      note: 'Para dar las gracias al terminar la recogida o la entrega.',
+    ['QK04', 'Arigatō gozaimashita.', 'Muchas gracias (al finalizar una interacción).', 'ありがとうございました。', {
+      note: 'En pasado: agradece algo que ya ha terminado, como la recogida o la entrega.',
     }],
     ['QK05', 'Kashikomarimashita.', 'De acuerdo, entendido. (Formal).', 'かしこまりました。', {
       note: 'Correcta, pero más formal de lo que sueles necesitar: con Wakarimashita basta.',
