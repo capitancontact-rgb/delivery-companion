@@ -1,6 +1,6 @@
 // Único módulo que escribe en localStorage: preferencias, favoritos y estadísticas agregadas.
 // Los códigos de pedido nunca llegan aquí.
-import { KNOWN_IDS } from '../data/catalog';
+import { KNOWN_IDS, listenCopies } from '../data/catalog';
 import { createStore, type Store } from './store';
 
 export type JpSize = 'normal' | 'grande' | 'muy-grande';
@@ -127,7 +127,9 @@ export function updateSettings(patch: Partial<Settings>): void {
 
 export function toggleFavorite(id: string): void {
   const current = favoritesStore.get();
-  favoritesStore.set(current.includes(id) ? current.filter((f) => f !== id) : [...current, id]);
+  // En Favoritas una frase repetida sale una sola vez: al quitarla se quita también su copia de «Qué oír».
+  const removed = [id, ...listenCopies(id)];
+  favoritesStore.set(current.includes(id) ? current.filter((f) => !removed.includes(f)) : [...current, id]);
   write(KEYS.favorites, favoritesStore.get());
 }
 

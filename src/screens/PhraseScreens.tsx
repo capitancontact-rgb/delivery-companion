@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Header, NoVoiceNotice, Segmented } from '../components/common';
 import { PhraseCard } from '../components/PhraseCard';
 import { QuickCard } from '../components/QuickCard';
+import { listenAsQuick, listenCopies } from '../data/catalog';
+import { LISTENING } from '../data/listening';
 import { PHRASES, type Category, type Phrase } from '../data/phrases';
 import { QUICK } from '../data/quick';
 import { favoritesStore } from '../lib/storage';
@@ -44,6 +46,8 @@ export function CategoryScreen({ category }: { category: Category }) {
 export function FavoritesScreen() {
   const favorites = useStore(favoritesStore);
   const quick = QUICK.filter((p) => favorites.includes(p.id));
+  const copies = favorites.flatMap(listenCopies);
+  const heard = LISTENING.filter((e) => favorites.includes(e.id) && !copies.includes(e.id));
   return (
     <>
       <Header title="Favoritas" />
@@ -57,6 +61,10 @@ export function FavoritesScreen() {
       {quick.length > 0 && <h2 className="section-title">Japonés rápido</h2>}
       {quick.map((p) => (
         <QuickCard key={p.id} phrase={p} />
+      ))}
+      {heard.length > 0 && <h2 className="section-title">Interfono · Qué oír</h2>}
+      {heard.map((e) => (
+        <QuickCard key={e.id} phrase={listenAsQuick(e)} />
       ))}
     </>
   );

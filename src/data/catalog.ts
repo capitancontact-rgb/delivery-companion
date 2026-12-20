@@ -27,6 +27,10 @@ const ALL = new Map<string, QuickPhrase>(
   [...PHRASES.map(phraseAsQuick), ...QUICK, ...LISTENING.map(listenAsQuick)].map((p) => [p.id, p]),
 );
 
+/** Expresiones de «Qué oír» con el mismo japonés que otra de la aplicación. */
+export const listenCopies = (id: string): string[] =>
+  LISTENING.filter((e) => e.id !== id && e.jp === ALL.get(id)?.jp).map((e) => e.id);
+
 /** Identificadores que se pueden guardar en favoritos, en orden de aparición. */
 export const KNOWN_IDS: readonly string[] = [...ALL.keys()];
 

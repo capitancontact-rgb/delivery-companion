@@ -3,6 +3,8 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
+import { LISTENING } from '../src/data/listening';
+import { QUICK } from '../src/data/quick';
 import { INTERCOM_SCENARIOS, SCENARIOS } from '../src/data/scenarios';
 import { refreshVoices } from '../src/lib/speech';
 import {
@@ -14,6 +16,7 @@ import {
   loadStats,
   recognitionTestStore,
   resetSettings,
+  toggleFavorite,
   updateListen,
   DEFAULT_LISTEN,
 } from '../src/lib/storage';
@@ -409,4 +412,62 @@ it('conserva favoritos, preferencias y estadísticas de la V0.2', () => {
   expect(loadStats()).toEqual(stats);
   expect(loadFavorites()).toEqual(['R02', 'QE05', 'QV10', 'L05']);
   expect(loadListen()).toEqual(DEFAULT_LISTEN);
+});
+
+describe('favoritas de Interfono → Qué oír', () => {
+  const cards = () => screen.queryAllByRole('article');
+  const star = (card: HTMLElement) => fireEvent.click(within(card).getByRole('button', { name: /favoritos/ }));
+
+  it('aparecen en Favoritas, se reproducen y se pueden quitar', () => {
+    vi.useFakeTimers();
+    const synth = installSpeech([voice('Kyoko', 'ja-JP', true)]);
+    act(() => refreshVoices());
+    render(<App />);
+    go('interfono');
+    tab('Qué oír');
+    const first = cards()[0]!;
+    const romaji = LISTENING[0]!.romaji;
+    expect(within(first).getByText(romaji)).toBeTruthy();
+    star(first);
+    expect(loadFavorites()).toEqual(['L01']);
+
+    go('favoritas');
+    expect(cards()).toHaveLength(1);
+    expect(screen.getByText('Interfono · Qué oír')).toBeTruthy();
+    expect(within(cards()[0]!).getByText(romaji)).toBeTruthy();
+    fireEvent.click(within(cards()[0]!).getByRole('button', { name: 'Reproducir' }));
+    act(() => void vi.advanceTimersByTime(100));
+    expect(synth.speak.mock.calls.at(-1)![0].text).toBe(LISTENING[0]!.tts ?? LISTENING[0]!.jp);
+
+    star(cards()[0]!);
+    expect(cards()).toHaveLength(0);
+    expect(screen.getByText(/Todavía no hay favoritas/)).toBeTruthy();
+    expect(loadFavorites()).toEqual([]);
+  });
+
+  it('una frase guardada también desde otra categoría sale una vez y se quita del todo', () => {
+    const copy = LISTENING.find((e) => QUICK.some((q) => q.jp === e.jp))!;
+    const original = QUICK.find((q) => q.jp === copy.jp)!;
+    act(() => {
+      toggleFavorite(original.id);
+      toggleFavorite(copy.id);
+    });
+    expect(loadFavorites()).toEqual([original.id, copy.id]); // Se guardan ambos identificadores.
+    render(<App />);
+    go('favoritas');
+    expect(cards()).toHaveLength(1);
+    star(cards()[0]!);
+    expect(cards()).toHaveLength(0);
+    expect(loadFavorites()).toEqual([]);
+  });
+
+  it('todas las de «Qué oír» guardadas con la V0.3 se muestran', () => {
+    const ids = LISTENING.filter((e) => e.context === 'interfono').map((e) => e.id);
+    act(() => ids.forEach(toggleFavorite));
+    render(<App />);
+    go('favoritas');
+    expect(cards()).toHaveLength(30);
+    act(() => ids.forEach(toggleFavorite));
+    expect(loadFavorites()).toEqual([]);
+  });
 });
