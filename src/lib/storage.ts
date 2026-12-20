@@ -1,7 +1,6 @@
 // Único módulo que escribe en localStorage: preferencias, favoritos y estadísticas agregadas.
 // Los códigos de pedido nunca llegan aquí.
-import { PHRASES } from '../data/phrases';
-import { QUICK } from '../data/quick';
+import { KNOWN_IDS } from '../data/catalog';
 import { createStore, type Store } from './store';
 
 export type JpSize = 'normal' | 'grande' | 'muy-grande';
@@ -54,7 +53,13 @@ export const EMPTY_STATS: Stats = {
   simulations: 0,
 };
 
-const KEYS = { settings: 'dc.settings', favorites: 'dc.favorites', stats: 'dc.stats' } as const;
+const KEYS = {
+  settings: 'dc.settings',
+  favorites: 'dc.favorites',
+  stats: 'dc.stats',
+  listen: 'dc.listen',
+  recognition: 'dc.recognition',
+} as const;
 
 function read(key: string): unknown {
   try {
@@ -95,7 +100,7 @@ export function loadSettings(): Settings {
 
 export function loadFavorites(): string[] {
   const raw = read(KEYS.favorites);
-  return Array.isArray(raw) ? [...PHRASES, ...QUICK].filter((p) => raw.includes(p.id)).map((p) => p.id) : [];
+  return Array.isArray(raw) ? KNOWN_IDS.filter((id) => raw.includes(id)) : [];
 }
 
 export function loadStats(): Stats {
@@ -132,9 +137,90 @@ export function addStats(patch: Partial<Stats>): void {
   write(KEYS.stats, next);
 }
 
-export const resetSettings = (): void => updateSettings(DEFAULT_SETTINGS);
+export function resetSettings(): void {
+  updateSettings(DEFAULT_SETTINGS);
+  updateListen({ rates: DEFAULT_LISTEN.rates });
+}
 
 export function resetStats(): void {
   statsStore.set(EMPTY_STATS);
   write(KEYS.stats, EMPTY_STATS);
+  updateListen({ answers: 0, correct: 0, sessions: 0 });
+}
+
+// --- Escucha real: velocidades propias y totales. No cambia las velocidades globales. ---
+
+export type ListenLevel = 'lento' | 'normal' | 'fluido';
+
+export interface ListenData {
+  rates: Record<ListenLevel, number>;
+  answers: number;
+  correct: number;
+  sessions: number;
+}
+
+export const LISTEN_RATE_LIMITS = { min: 0.5, max: 1.3 } as const;
+
+export const DEFAULT_LISTEN: ListenData = {
+  rates: { lento: 0.7, normal: 0.9, fluido: 1.05 },
+  answers: 0,
+  correct: 0,
+  sessions: 0,
+};
+
+export function loadListen(): ListenData {
+  const raw = read(KEYS.listen);
+  if (!isRecord(raw)) return DEFAULT_LISTEN;
+  const rates = isRecord(raw.rates) ? raw.rates : {};
+  const rate = (level: ListenLevel) => {
+    const v = rates[level];
+    return typeof v === 'number' && v >= LISTEN_RATE_LIMITS.min && v <= LISTEN_RATE_LIMITS.max ? v : DEFAULT_LISTEN.rates[level];
+  };
+  const count = (key: 'answers' | 'correct' | 'sessions') => {
+    const v = raw[key];
+    return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0;
+  };
+  return {
+    rates: { lento: rate('lento'), normal: rate('normal'), fluido: rate('fluido') },
+    answers: count('answers'),
+    correct: Math.min(count('correct'), count('answers')),
+    sessions: count('sessions'),
+  };
+}
+
+export const listenStore: Store<ListenData> = createStore(loadListen());
+
+export function updateListen(patch: Partial<ListenData>): void {
+  listenStore.set({ ...listenStore.get(), ...patch });
+  write(KEYS.listen, listenStore.get());
+}
+
+// --- Última prueba técnica del reconocimiento: solo el resultado, nunca el texto ni el audio. ---
+
+export interface RecognitionTest {
+  at: string;
+  mode: 'local' | 'remota';
+  outcome: string;
+  ms?: number;
+}
+
+export function loadRecognitionTest(): RecognitionTest | null {
+  const raw = read(KEYS.recognition);
+  if (!isRecord(raw) || typeof raw.at !== 'string' || typeof raw.outcome !== 'string') return null;
+  if (raw.mode !== 'local' && raw.mode !== 'remota') return null;
+  return { at: raw.at, mode: raw.mode, outcome: raw.outcome, ms: typeof raw.ms === 'number' ? raw.ms : undefined };
+}
+
+export const recognitionTestStore: Store<RecognitionTest | null> = createStore(loadRecognitionTest());
+
+export function saveRecognitionTest(test: RecognitionTest | null): void {
+  recognitionTestStore.set(test);
+  if (test) write(KEYS.recognition, test);
+  else {
+    try {
+      localStorage.removeItem(KEYS.recognition);
+    } catch {
+      // Sin acceso al almacenamiento: no hay nada que borrar.
+    }
+  }
 }

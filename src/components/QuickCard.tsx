@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { anyPhrase } from '../data/catalog';
 import type { QuickPhrase } from '../data/quick';
 import { openOverlay } from '../lib/overlay';
 import { settingsStore } from '../lib/storage';
@@ -12,7 +13,8 @@ export function QuickCard({ phrase }: { phrase: QuickPhrase }) {
   const [expanded, setExpanded] = useState(false);
   const { category, steps } = phrase;
   // Solo tiene sentido enseñar lo que dice el repartidor, y completo.
-  const canShow = category !== 'comprender' && category !== 'vocabulario' && !phrase.jp.includes('…');
+  const canShow = category !== 'comprender' && category !== 'vocabulario' && !/…|A123/.test(phrase.jp);
+  const reply = phrase.reply ? anyPhrase(phrase.reply) : null;
 
   return (
     <article className={`card ${category === 'incidencias' ? 'incident' : ''}`}>
@@ -30,6 +32,11 @@ export function QuickCard({ phrase }: { phrase: QuickPhrase }) {
         </p>
       )}
       {phrase.note && <p className="small">{phrase.note}</p>}
+      {reply && (
+        <p className="small">
+          Puedes responder: <strong>{reply.romaji}</strong> ({reply.es})
+        </p>
+      )}
       <div className="row">
         <PlayButtons text={phrase.tts ?? phrase.jp} id={phrase.id} />
         {canShow && (

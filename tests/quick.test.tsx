@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../src/App';
 import { PHRASES } from '../src/data/phrases';
-import { QUICK, QUICK_CATEGORIES } from '../src/data/quick';
+import { QUICK, QUICK_CATEGORIES, quickList } from '../src/data/quick';
 import { parseCode, toJapanese, toRomaji } from '../src/lib/order-code';
 import { refreshVoices } from '../src/lib/speech';
 import { loadFavorites, loadSettings, loadStats, resetSettings } from '../src/lib/storage';
@@ -36,9 +36,11 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe('contenido de Japonés rápido', () => {
-  it('tiene las 80 expresiones previstas, sin chocar con las frases existentes', () => {
-    const counts = QUICK_CATEGORIES.map((c) => QUICK.filter((p) => p.category === c.value).length);
-    expect(counts).toEqual([8, 8, 9, 10, 15, 30]);
+  it('tiene las 100 expresiones previstas, sin chocar con las frases existentes', () => {
+    // V0.3: Cortesía (15, de ellas 7 reutilizadas) y 12 expresiones operativas nuevas.
+    expect(QUICK).toHaveLength(100);
+    const counts = QUICK_CATEGORIES.map((c) => quickList(c.value).length);
+    expect(counts).toEqual([9, 15, 13, 15, 10, 15, 30]);
     const ids = [...PHRASES, ...QUICK].map((p) => p.id);
     expect(new Set(ids).size).toBe(ids.length);
   });
@@ -82,12 +84,12 @@ describe('pantalla Japonés rápido', () => {
     expect(screen.getByText('Sumimasen.')).toBeTruthy();
   });
 
-  it('muestra las seis categorías e identifica lo que se oye', () => {
+  it('muestra las siete categorías e identifica lo que se oye', () => {
     render(<App />);
     go('rapido');
     for (const { value, label } of QUICK_CATEGORIES) {
       openCategory(label);
-      expect(screen.getAllByRole('article')).toHaveLength(QUICK.filter((p) => p.category === value).length);
+      expect(screen.getAllByRole('article')).toHaveLength(quickList(value).length);
       expect(screen.queryAllByText('Lo que oyes')).toHaveLength(value === 'comprender' ? 15 : 0);
     }
   });

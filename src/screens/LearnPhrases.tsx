@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Header, NoVoiceNotice, PlayButtons } from '../components/common';
-import { SCENARIOS, type Line, type Scenario } from '../data/scenarios';
+import { INTERCOM_SCENARIOS, SCENARIOS, type Line, type Scenario } from '../data/scenarios';
 import { makeQuestion, shuffle } from '../lib/quiz';
 import { speak, stop, useSpeech } from '../lib/speech';
 import { addStats } from '../lib/storage';
@@ -69,15 +69,25 @@ export function PhraseQuizScreen() {
   );
 }
 
+const SCENARIO_GROUPS: [string, Scenario[]][] = [
+  ['Restaurante y entrega', SCENARIOS],
+  ['Interfono', INTERCOM_SCENARIOS],
+];
+
 export function SimulationsScreen() {
   return (
     <>
       <Header title="Simulaciones" />
-      {SCENARIOS.map((s) => (
-        <a key={s.id} className="menu-link" href={`#/aprender/simulaciones/${s.id}`}>
-          {s.title}
-          <span className="small">{s.situation}</span>
-        </a>
+      {SCENARIO_GROUPS.map(([title, list]) => (
+        <section key={title} className="stack">
+          <h2 className="section-title">{title}</h2>
+          {list.map((s) => (
+            <a key={s.id} className="menu-link" href={`#/aprender/simulaciones/${s.id}`}>
+              {s.title}
+              <span className="small">{s.situation}</span>
+            </a>
+          ))}
+        </section>
       ))}
     </>
   );
@@ -97,7 +107,7 @@ function DialogueLine({ who, line, me = false }: { who: string; line: Line; me?:
 }
 
 export function SimulationScreen({ id }: { id: string }) {
-  const scenario = SCENARIOS.find((s) => s.id === id);
+  const scenario = [...SCENARIOS, ...INTERCOM_SCENARIOS].find((s) => s.id === id);
   return scenario ? <Simulation scenario={scenario} /> : <Header title="Simulación no encontrada" />;
 }
 

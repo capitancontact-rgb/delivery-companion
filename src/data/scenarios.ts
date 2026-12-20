@@ -1,3 +1,4 @@
+import { anyPhrase } from './catalog';
 import { phrase, type Phrase } from './phrases';
 
 export type Line = Pick<Phrase, 'id' | 'es' | 'jp' | 'romaji' | 'tts'>;
@@ -95,6 +96,76 @@ export const SCENARIOS: Scenario[] = [
       turn('Responde a su pregunta.', [CAN_YOU_SPEAK], 'I01', ['R08', 'C02']),
       turn('Pide ayuda para poder entenderle.', [], 'I03', ['I12', 'C11']),
       turn('Reacciona a su respuesta.', [UNDERSTOOD], 'R12', ['I05', 'C07']),
+    ],
+  },
+];
+
+// Interfono (V0.3). Usan las expresiones de Japonés rápido y el corpus auditivo.
+const line = (id: string): Line => {
+  const p = anyPhrase(id);
+  return { id: p.id, es: p.es, jp: p.jp, romaji: p.romaji, tts: p.tts };
+};
+
+const intercomTurn = (cue: string, heard: string[], reply: string, distractors: string[]): Turn => ({
+  cue,
+  heard: heard.map(line),
+  reply: line(reply),
+  distractors: distractors.map(line),
+});
+
+export const INTERCOM_SCENARIOS: Scenario[] = [
+  {
+    id: 'S6',
+    title: 'Te identifican y abren',
+    situation: 'Llamas al interfono de un edificio con puerta automática.',
+    speaker: 'Cliente (interfono)',
+    turns: [
+      intercomTurn('Contestan. ¿Qué dices?', ['L01', 'L02'], 'QE01', ['QR06', 'QR13']),
+      intercomTurn('Reacciona a su respuesta.', ['L05'], 'QE08', ['QC14', 'QI08']),
+    ],
+  },
+  {
+    id: 'S7',
+    title: 'Dejar el pedido en la puerta',
+    situation: 'El cliente prefiere no recibir el pedido en mano.',
+    speaker: 'Cliente (interfono)',
+    turns: [
+      intercomTurn('Te preguntan quién eres.', ['L02'], 'QE01', ['QR06', 'QR13']),
+      intercomTurn('Reacciona a su petición.', ['L21'], 'QE04', ['QE09', 'QC08']),
+      intercomTurn('Ya lo has dejado. Avisa.', [], 'QC09', ['QR07', 'QI08']),
+    ],
+  },
+  {
+    id: 'S8',
+    title: 'Planta y apartamento',
+    situation: 'Te abren la entrada, pero no sabes adónde subir.',
+    speaker: 'Cliente (interfono)',
+    turns: [
+      intercomTurn('Reacciona a lo que te dicen.', ['L06'], 'QE08', ['QR06', 'QI08']),
+      intercomTurn('Pregunta a qué planta subir.', [], 'QC04', ['QR01', 'QI07']),
+      intercomTurn('Reacciona a su respuesta.', ['L12', 'L20'], 'QE04', ['QR09', 'QC14']),
+    ],
+  },
+  {
+    id: 'S9',
+    title: 'El cliente baja',
+    situation: 'El cliente prefiere bajar a recoger el pedido.',
+    speaker: 'Cliente (interfono)',
+    turns: [
+      intercomTurn('Te preguntan quién eres.', ['L02'], 'QE01', ['QR13', 'QI10']),
+      intercomTurn('Reacciona a lo que te dice.', ['L10', 'L27'], 'QR03', ['QC10', 'QR13']),
+      intercomTurn('El cliente llega. Entrégale el pedido.', [], 'QK02', ['QI10', 'QR02']),
+    ],
+  },
+  {
+    id: 'S10',
+    title: 'Pedir que lo repitan',
+    situation: 'Te dan indicaciones demasiado rápido.',
+    speaker: 'Cliente (interfono)',
+    turns: [
+      intercomTurn('Contestan. ¿Qué dices?', ['L01'], 'QE01', ['QR06', 'QI08']),
+      intercomTurn('No has entendido las indicaciones.', ['L16', 'L19'], 'QI05', ['QE04', 'QE08']),
+      intercomTurn('Te lo repiten despacio y ahora lo entiendes.', ['L19'], 'QE04', ['QR06', 'QI08']),
     ],
   },
 ];

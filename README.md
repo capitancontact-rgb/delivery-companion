@@ -1,9 +1,9 @@
 # Delivery Companion
 
-Aplicación web instalable (PWA) que ayuda a un repartidor en Japón a pronunciar códigos de pedido, usar frases básicas, hablar con expresiones cortas («Japonés rápido») y practicar japonés oral. Es personal y gratuita, y no tiene relación con Uber Eats.
+Aplicación web instalable (PWA) que ayuda a un repartidor en Japón a pronunciar códigos de pedido, usar frases básicas, hablar con expresiones cortas («Japonés rápido»), entenderse por el interfono y practicar japonés oral. Es personal y gratuita, y no tiene relación con Uber Eats.
 
 - Sin servidor propio, cuentas, API, anuncios ni seguimiento. Coste de funcionamiento: 0 ¥.
-- En el teléfono solo se guardan las preferencias, las frases favoritas y los totales de los ejercicios.
+- En el teléfono solo se guardan las preferencias, las frases favoritas, los totales de los ejercicios y el resultado de la última prueba del reconocimiento (fecha, modo y éxito o error; nunca audio ni texto).
 - Los códigos de pedido nunca se guardan: desaparecen al cerrar o recargar.
 
 **Úsala solo con la bicicleta detenida.**
@@ -97,7 +97,9 @@ En **modo avión**, con el wifi apagado y la aplicación cerrada del todo antes 
 - [ ] Se abre desde su icono.
 - [ ] Convierte `A7B29` y **se oye**.
 - [ ] Se oyen las frases de Restaurante, Cliente e Incidencias.
-- [ ] Japonés rápido se abre y se oye en sus seis categorías.
+- [ ] Japonés rápido se abre y se oye en sus siete categorías.
+- [ ] Interfono: «Qué decir» y «Qué oír» suenan; el modo manual de «Escuchar» interpreta `今開けます。二階です。`.
+- [ ] Escucha real funciona en los niveles 1, 2 y 3.
 - [ ] Las favoritas siguen guardadas.
 - [ ] Funcionan los ejercicios y las simulaciones.
 
@@ -108,15 +110,25 @@ Cada `git push` a `main` publica una versión nueva. Cuando la aplicación la de
 ## Estructura
 
 ```text
-src/data/        Alfabeto, frases, japonés rápido y simulaciones
-src/lib/         Conversor, voz, almacenamiento, ejercicios y PWA
+src/data/        Alfabeto, frases, japonés rápido, corpus auditivo y simulaciones
+src/lib/         Conversor, voz, almacenamiento, ejercicios, interpretación, reconocimiento y PWA
 src/components/  Piezas comunes de la interfaz
 src/screens/     Pantallas
 tests/           Pruebas
 ```
 
-Para cambiar una frase, edita `src/data/phrases.ts`, o `src/data/quick.ts` en Japonés rápido. Ahí las expresiones nuevas van al final de su categoría, para no alterar las favoritas guardadas. El campo opcional `tts` corrige la lectura cuando la voz pronuncia mal un kanji.
+Para cambiar una frase, edita `src/data/phrases.ts`, o `src/data/quick.ts` en Japonés rápido. Cada expresión tiene un identificador fijo (`QE01`, `L05`…): nunca lo cambies ni lo reutilices, porque así se guardan las favoritas. El campo opcional `tts` corrige la lectura cuando la voz pronuncia mal un kanji.
 
-## Posibles mejoras, sin desarrollar
+## Interfono: escuchar e interpretar (beta)
 
-Quedan fuera de la V0.2: reconocimiento de voz, lectura de pedidos por cámara, traducción con IA, GPS, rutas, ingresos, historial de entregas y aplicación Android nativa.
+- **Modo manual** (estable, sin conexión): escribe o pega japonés y el motor de `src/lib/interpret.ts` lo interpreta con reglas fijas, sin red ni IA.
+- **Micrófono** (experimental): usa el reconocimiento del navegador solo cuando pulsas «Escuchar japonés», una intervención de hasta 10 segundos.
+  - **Local**: se usa si el navegador permite exigirlo (`processLocally`) y el paquete japonés está instalado. El paquete solo se descarga si lo pides.
+  - **Remoto**: desactivado por defecto. Hay que autorizarlo cada vez que se abre la aplicación, porque el audio puede salir del teléfono.
+- **Diagnóstico**: Interfono → Escuchar (beta) → Diagnóstico del reconocimiento.
+
+## Pendiente
+
+- Nivel 4 de Escucha real (sonido de interfono): el navegador no permite pasar su voz sintética por un filtro de audio, y no hay grabaciones japonesas libres de derechos en el proyecto.
+
+Quedan fuera de la V0.3: lectura de pedidos por cámara, traducción con IA, GPS, rutas, ingresos, historial de entregas y aplicación Android nativa.

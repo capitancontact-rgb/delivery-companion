@@ -11,6 +11,8 @@ import { CharactersScreen, LearnHome } from './screens/Learn';
 import { ListenCodeScreen, PronounceScreen } from './screens/LearnCodes';
 import { PhraseQuizScreen, SimulationScreen, SimulationsScreen } from './screens/LearnPhrases';
 import { CategoryScreen, FavoritesScreen } from './screens/PhraseScreens';
+import { IntercomDiagnosticsScreen, IntercomScreen } from './screens/Intercom';
+import { ListenTrainingScreen } from './screens/ListenTraining';
 import { QuickScreen } from './screens/QuickScreen';
 import { DiagnosticsScreen, SettingsScreen } from './screens/SettingsScreens';
 
@@ -44,6 +46,12 @@ export default function App() {
         return <CategoryScreen key={route} category={route} />;
       case 'rapido':
         return <QuickScreen />;
+      case 'interfono':
+        return <IntercomScreen />;
+      case 'interfono/diagnostico':
+        return <IntercomDiagnosticsScreen offline={pwa.offline} />;
+      case 'aprender/escucha':
+        return <ListenTrainingScreen />;
       case 'favoritas':
         return <FavoritesScreen />;
       case 'ajustes':

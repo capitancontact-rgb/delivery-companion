@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Header, NoVoiceNotice, PlayButtons, Segmented } from '../components/common';
 import { ALTERNATE_READINGS, AMBIGUITIES, DIGITS, LETTERS } from '../data/alphabet';
-import { statsStore } from '../lib/storage';
+import { listenStore, statsStore } from '../lib/storage';
 import { useStore } from '../lib/store';
 
 const LINKS = [
@@ -9,13 +9,15 @@ const LINKS = [
   ['pronunciar', 'Pronunciar códigos', 'Dilo en voz alta y comprueba'],
   ['escuchar', 'Escuchar códigos', 'Escribe lo que oyes'],
   ['frases', 'Comprender frases', 'Elige el significado'],
-  ['simulaciones', 'Simulaciones', 'Cinco situaciones de reparto'],
+  ['escucha', 'Escucha real', 'Interfono y restaurante, sin leer'],
+  ['simulaciones', 'Simulaciones', 'Diez situaciones de reparto'],
 ] as const;
 
 const percent = (part: number, total: number) => (total ? `${Math.round((part / total) * 100)} %` : '–');
 
 export function LearnHome() {
   const s = useStore(statsStore);
+  const l = useStore(listenStore);
   return (
     <>
       <header className="header home-header">
@@ -51,6 +53,12 @@ export function LearnHome() {
           <dt>Frases acertadas</dt>
           <dd>
             {s.phraseCorrect} de {s.phraseAnswers}
+          </dd>
+        </div>
+        <div>
+          <dt>Escucha real</dt>
+          <dd>
+            {l.correct} de {l.answers}
           </dd>
         </div>
         <div>

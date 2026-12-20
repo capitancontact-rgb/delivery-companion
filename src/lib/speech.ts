@@ -84,7 +84,8 @@ export function stop(): void {
   if (store.get().activeKey !== null || store.get().error !== null) patch({ activeKey: null, error: null });
 }
 
-export function speak(text: string, key: string, speed: 'normal' | 'slow' = 'normal'): void {
+/** rate: velocidad propia de un ejercicio; si falta, se usan las de Ajustes. */
+export function speak(text: string, key: string, speed: 'normal' | 'slow' = 'normal', rate?: number): void {
   stop();
   refreshVoices();
   const synth = getSynth();
@@ -99,7 +100,7 @@ export function speak(text: string, key: string, speed: 'normal' | 'slow' = 'nor
   const utterance = new SpeechSynthesisUtterance(text);
   utterance.voice = voice;
   utterance.lang = 'ja-JP';
-  utterance.rate = speed === 'slow' ? settings.slowRate : settings.normalRate;
+  utterance.rate = rate ?? (speed === 'slow' ? settings.slowRate : settings.normalRate);
 
   const finish = (error: string | null) => {
     if (id !== token) return; // Evento de una reproducción ya sustituida.
